@@ -19,8 +19,7 @@ Testcontainers wasn’t able to start MongoDB. Docker was running, but WSL2 wasn
 
 Once this was fixed, the tests actually started running.
 
----
-
+-
 ## 2. JSON not working in API
 
 ### What happened
