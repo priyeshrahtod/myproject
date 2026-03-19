@@ -43,22 +43,22 @@ class ProductRepository(mongoClient: MongoClient, databaseName: String = "produc
     suspend fun findByCountry(country: String): List<Product> {
         return collection.find(Filters.eq("country", country)).toList()
     }
-    
+
     suspend fun applyDiscount(productId: String, discount: Discount): Product? {
-        val product = findById(productId) ?: return null
-        
-        val hasDiscount = product.discounts.any { it.discountId == discount.discountId }
-        if (hasDiscount) {
-            return product
-        }
-        
-        // Throttle to prevent MongoDB write overload
-        kotlinx.coroutines.delay(5)
-        
-        val updatedDiscounts = product.discounts + discount
-        val updatedProduct = product.copy(discounts = updatedDiscounts)
-        
-        return save(updatedProduct)
+
+        val filter = Filters.and(
+            Filters.eq("id", productId),
+            Filters.not(Filters.elemMatch("discounts", Filters.eq("discountId", discount.discountId)))
+        )
+
+        val update = com.mongodb.client.model.Updates.push("discounts", discount)
+
+        val result = collection.findOneAndUpdate(
+            filter,
+            update
+        )
+
+        return result ?: findById(productId)
     }
     
     suspend fun deleteAll() {

@@ -15,6 +15,9 @@ import io.nexure.discount.model.ApplyDiscountRequest
 import io.nexure.discount.model.Discount
 import io.nexure.discount.repository.ProductRepository
 import io.nexure.discount.service.ProductService
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.install
 
 const val PRODUCTS_ENDPOINT = "/products"
 const val PRODUCT_DISCOUNT_ENDPOINT = "/products/{id}/discount"
@@ -28,21 +31,28 @@ fun main() {
     ).start(true)
 }
 
+
+
 fun Application.module() {
     val mongoConnectionString = environment.config.propertyOrNull("mongodb.uri")?.getString()
         ?: "mongodb://localhost:27017"
-    
+
     val mongoClient = MongoClient.create(mongoConnectionString)
     val repository = ProductRepository(mongoClient)
     val service = ProductService(repository)
-    
+
+    // ✅ ADD THIS BLOCK HERE
+    install(ContentNegotiation) {
+        json()
+    }
+
     // Initialize repository
     monitor.subscribe(ApplicationStarted) {
         kotlinx.coroutines.runBlocking {
             repository.init()
         }
     }
-    
+
     routing {
         get(PRODUCTS_ENDPOINT) {
             val country = call.request.queryParameters["country"]
@@ -50,21 +60,21 @@ fun Application.module() {
                 call.respond(HttpStatusCode.BadRequest, "Country parameter is required")
                 return@get
             }
-            
+
             val products = service.getProductsByCountry(country)
             call.respond(products)
         }
-        
+
         put(PRODUCT_DISCOUNT_ENDPOINT) {
             val productId = call.parameters["id"]
             if (productId == null) {
                 call.respond(HttpStatusCode.BadRequest, "Product ID is required")
                 return@put
             }
-            
+
             val request = call.receive<ApplyDiscountRequest>()
             val product = service.applyDiscount(productId, Discount(request.discountId, request.percent))
-            
+
             if (product == null) {
                 call.respond(HttpStatusCode.NotFound, "Product not found")
             } else {
